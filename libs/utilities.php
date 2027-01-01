@@ -33,6 +33,29 @@ function toDateTime($date, $localized = false)
 }
 
 /**
+ * Reads the timestamp of an Apache error log line for grouping by second.
+ *
+ * The weekday is redundant and PHP can interpret it as a relative date.
+ * Returns null for a different log format so callers can use their normal parser.
+ */
+function parseApacheErrorLogTimestamp(string $line): ?string
+{
+    $pattern = '/^\[(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) +([A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2})(?:\.\d{1,6})? (\d{4})\] /';
+    if (!preg_match($pattern, $line, $parts)) {
+        return null;
+    }
+
+    $date = DateTimeImmutable::createFromFormat('!M j H:i:s Y', $parts[1] . ' ' . $parts[2]);
+    // A successful parse returns an empty error report on PHP < 8.2 and false on newer versions.
+    $errors = DateTimeImmutable::getLastErrors();
+    if ($date === false || ($errors && ($errors['warning_count'] || $errors['error_count']))) {
+        return null;
+    }
+
+    return $date->format('Y-m-d H:i:s');
+}
+
+/**
  * Time tracker.
  *
  * @return float|bool Time in seconds since last call or true on first call.

@@ -9,13 +9,14 @@ foreach ($content as $line) {
         $logs[$time][] = str_replace("\n", "", $line);
     } else {
         // Grab the log's time and group logs by time
-        $time = substr($line, 1, 19);
-        $time = toDateTime($time);
+        $apacheTime = parseApacheErrorLogTimestamp($line);
+        $time = $apacheTime ?? toDateTime(substr($line, 1, 19));
 
         if ($time != '') {
             // Remove date-time and other useless informations from the log details
-            $line = normalizeChars($line);
-            $line = substr($line, 34);
+            // Skip the closing bracket and the following space after the Apache timestamp.
+            $messageOffset = $apacheTime === null ? 34 : strpos($line, "] ") + 2;
+            $line = normalizeChars(substr($line, $messageOffset));
             $line = preg_replace('[\[:error(.*?)\]]', '', $line, 1);
             $line = preg_replace('[\[pid (.*?)\]]', '', $line, 1);
             $line = preg_replace('[\[php7(.*?)\]]', '', $line, 1);
